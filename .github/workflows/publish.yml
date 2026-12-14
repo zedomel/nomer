@@ -1,0 +1,33 @@
+name: Publish to GitHub Packages
+on:
+  push:
+    tags: ['*']
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '8'
+          cache: maven
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+      - name: Check tag matches pom version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VERSION=$(mvn -q -B help:evaluate -Dexpression=project.version -DforceStdout)
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "tag $GITHUB_REF_NAME does not match pom version $VERSION"
+            exit 1
+          fi
+      - name: Deploy
+        run: mvn -B deploy -Pgithub -Dgithub.repository=${{ github.repository }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
